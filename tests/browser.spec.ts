@@ -60,6 +60,9 @@ test("layout, themes, languages, about, contacts, keyboard and mobile", async ({
     await fits(page);
   }
   await expect(page.locator("footer a")).toHaveCount(5);
+  await expect(
+    page.getByRole("link", { name: "View source on GitHub" }),
+  ).toHaveAttribute("href", "https://github.com/carlitomurta/idoc");
   await page.setViewportSize({ width: 360, height: 720 });
   await page.getByLabel("Switch to Portuguese").click();
   await page.getByLabel("Alternar tema").click();

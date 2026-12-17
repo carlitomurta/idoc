@@ -17,7 +17,7 @@ If no rule matches, the dialog stays open so you can adjust the rules. No copy i
 
 Oversized files and unsupported formats are cleared immediately with an alert. Choose another file without reloading the page. Processing errors appear in the rules dialog with a specific explanation and a way to recover.
 
-The interface starts in English and includes Brazilian Portuguese, light and dark themes, and touch and keyboard controls. **About the project** explains the design, its limitations and how to reach the author. The planned repository is `carlitomurta/idoc`. The **View source on GitHub** link will point to it once public access has been verified.
+The interface starts in English and includes Brazilian Portuguese, light and dark themes, and touch and keyboard controls. **About the project** explains the design, its limitations and how to reach the author. [View source on GitHub](https://github.com/carlitomurta/idoc).
 
 ## Following an analysis
 
@@ -133,7 +133,7 @@ The default test run checks unavailable Redis. To exercise atomic increments, se
 
 1. Create two projects from the monorepo with roots `apps/api` (NestJS) and `apps/web` (Next.js). Include files outside each project root so the workspace lockfile and shared packages resolve. Use the pinned package manager and the web package's build script.
 2. Connect **upstash-idoc-counter** to the API project only. Map the integration settings to `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. Set `WEB_ORIGIN` to the public web origin for that environment. Each environment uses its own key prefix derived from `VERCEL_ENV`, defaulting to development locally.
-3. Set `IDOC_API_URL` on the web project to the API origin without a trailing slash or path. Rebuild after changing it. Keep `NEXT_PUBLIC_SOURCE_PUBLISHED=false` until the planned repository is publicly readable.
+3. Set `IDOC_API_URL` on the web project to the API origin without a trailing slash or path. Rebuild after changing it.
 4. On a preview, verify `GET /api/count`, one edit and a repeated download. Confirm the server sees only the operation ID. Inspect the final uncompressed API function against 250 MB and check the five-second function budget. The Redis client has a two-second timeout and no retries. Check that preview protection permits the web rewrite to reach the API.
 
 `POST /api/events` accepts a single random UUIDv4 in `id` or a single allowed failure `code`. An atomic Redis operation deduplicates each success for 24 hours. The aggregate has no expiry. Each error expires independently after 30 days and only the latest 1,000 are retained. Writes require the configured origin and share a limit of 120 per minute per environment. The count reflects client-reported successful edits that reached Redis. The API cannot independently verify an edit, and events lost during outages are not replayed.

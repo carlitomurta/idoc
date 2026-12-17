@@ -21,11 +21,10 @@ import { copy, type Key } from "./copy";
 import { Editor } from "./editor";
 const github = "https://github.com/carlitomurta";
 const portfolio = "https://www.carlitomurta.com";
-const published = process.env.NEXT_PUBLIC_SOURCE_PUBLISHED === "true";
 export default function Home() {
   const [pt, setPt] = useState(false),
     [dark, setDark] = useState(false);
-  const [panel, setPanel] = useState<"about" | "source" | null>(null);
+  const [about, setAbout] = useState(false);
   const t = (k: Key) => copy[k][pt ? 1 : 0];
   useEffect(() => {
     document.documentElement.lang = pt ? "pt-BR" : "en";
@@ -72,7 +71,7 @@ export default function Home() {
             <a href="#editor" aria-current="page">
               {t("analyze")}
             </a>
-            <button onClick={() => setPanel("about")}>{t("about")}</button>
+            <button onClick={() => setAbout(true)}>{t("about")}</button>
           </nav>
           <div className="tools">
             <Button
@@ -91,25 +90,16 @@ export default function Home() {
             >
               {dark ? <Sun /> : <Moon />}
             </Button>
-            <Button
-              asChild={published}
-              variant="outline"
-              className="source"
-              onClick={published ? undefined : () => setPanel("source")}
-            >
-              {published ? (
-                <a href={github + "/idoc"} target="_blank" rel="noreferrer">
-                  <Github />
-                  {t("code")}
-                  <ArrowUpRight />
-                </a>
-              ) : (
-                <>
-                  <Github />
-                  {t("code")}
-                  <ArrowUpRight />
-                </>
-              )}
+            <Button asChild variant="outline" className="source">
+              <a
+                href={github + "/idoc"}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Github />
+                {t("code")}
+                <ArrowUpRight />
+              </a>
             </Button>
           </div>
         </div>
@@ -144,37 +134,21 @@ export default function Home() {
           </div>
         </div>
       </footer>
-      <Dialog
-        open={!!panel}
-        onOpenChange={(v) => {
-          if (!v) setPanel(null);
-        }}
-      >
+      <Dialog open={about} onOpenChange={setAbout}>
         <DialogContent closeLabel={t("close")}>
-          <DialogTitle>{t(panel ?? "about")}</DialogTitle>
-          <DialogDescription>
-            {t(panel === "source" ? "pending" : "story")}
-          </DialogDescription>
-          {panel === "about" ? (
-            <div className="about">
-              <h3>{t("how")}</h3>
-              <p>{t("privacy")}</p>
-              <h3>{t("limits")}</h3>
-              <p>
-                {t("coverage")} {t("warning")}
-              </p>
-              <a href={portfolio}>
-                Carlito Murta <ArrowUpRight size={16} />
-              </a>
-            </div>
-          ) : (
-            <Button asChild>
-              <a href={github}>
-                <Github />
-                Carlito Murta · GitHub
-              </a>
-            </Button>
-          )}
+          <DialogTitle>{t("about")}</DialogTitle>
+          <DialogDescription>{t("story")}</DialogDescription>
+          <div className="about">
+            <h3>{t("how")}</h3>
+            <p>{t("privacy")}</p>
+            <h3>{t("limits")}</h3>
+            <p>
+              {t("coverage")} {t("warning")}
+            </p>
+            <a href={portfolio}>
+              Carlito Murta <ArrowUpRight size={16} />
+            </a>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

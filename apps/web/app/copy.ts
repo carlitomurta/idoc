@@ -177,11 +177,6 @@ export const copy = {
     "OCR can miss text. Profiles cover specific patterns and cannot certify compliance. Use custom rules for names and addresses. Word and Excel use field labels in editable text. PDFs and images use blur.",
     "O OCR pode deixar passar texto. Os perfis cobrem padrões específicos e não certificam conformidade. Use regras próprias para nomes e endereços. Word e Excel usam marcadores em texto editável. PDFs e imagens usam desfoque.",
   ],
-  source: ["Source code", "Código-fonte"],
-  pending: [
-    "The repository is not public yet. You can visit Carlito’s GitHub profile.",
-    "O repositório ainda não está público. Você pode visitar o perfil de Carlito no GitHub.",
-  ],
 } as const;
 export type Key = keyof typeof copy;
 export type T = (key: Key) => string;
