@@ -12,11 +12,6 @@ import {
   Post,
   UnsupportedMediaTypeException,
 } from "@nestjs/common";
-import { NestFactory } from "@nestjs/core";
-import {
-  FastifyAdapter,
-  NestFastifyApplication,
-} from "@nestjs/platform-fastify";
 import { metric } from "./store";
 const codes = new Set([
   "unreadable",
@@ -66,11 +61,4 @@ class Metrics {
   }
 }
 @Module({ controllers: [Metrics] })
-class AppModule {}
-export function createApp() {
-  return NestFactory.create<NestFastifyApplication>(
-    AppModule,
-    new FastifyAdapter({ bodyLimit: 4_000_000, requestTimeout: 5000 }),
-    { logger: false },
-  );
-}
+export class AppModule {}

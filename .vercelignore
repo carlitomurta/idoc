@@ -1,0 +1,6 @@
+.env*
+**/.env*
+graphify-out/
+**/storybook-static/
+test-results/
+playwright-report/

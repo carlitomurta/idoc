@@ -38,6 +38,8 @@ export default defineConfig({
           env: {
             WEB_ORIGIN: baseURL,
             VERCEL_ENV: "test",
+            KV_REST_API_URL: "",
+            KV_REST_API_TOKEN: "",
             UPSTASH_REDIS_REST_URL: redis,
             UPSTASH_REDIS_REST_TOKEN: redis ? "test" : "",
           },

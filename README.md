@@ -98,7 +98,7 @@ TypeScript and Turborepo organize four workspaces.
 | `packages/rules` | Pure detection profiles, literal and regex matching, and merging of overlapping matches |
 | `packages/ui` | Shared [shadcn/ui components](https://ui.shadcn.com/docs/monorepo), theme tokens and Storybook stories |
 
-The deployment target is Vercel. Keep the OCR engine, language models and document parsers out of the API function. The project caps input files and request bodies at 4 MB (4,000,000 bytes), below the [default Vercel request limit](https://vercel.com/docs/functions/limitations). Only the API receives Redis credentials.
+The deployment target is Vercel. Keep the OCR engine, language models and document parsers out of the API function. The project caps input files and request bodies at 4 MB (4,000,000 bytes), below the [default Vercel request limit](https://vercel.com/docs/functions/limitations). Only the NestJS API uses Redis credentials. Vercel Services shares project environment variables, so keep secrets server-side.
 
 ## Development and verification
 
@@ -109,7 +109,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [localhost:3000](http://localhost:3000). The local Nest server listens on port 3001. Next.js proxies `/api` to that server. Development and production builds copy OCR models, workers, fonts and PDF resources from installed packages into the web app. The first OCR operation downloads public assets from the app's origin.
+Open [localhost:3000](http://localhost:3000). The local Nest server listens on port 3001. Next.js forwards only `GET /api/count` and `POST /api/events` to that server. Development and production builds copy OCR models, workers, fonts and PDF resources from installed packages into the web app. The first OCR operation downloads public assets from the app's origin.
 
 The default paths need no environment files. For custom settings, copy [the API example](./apps/api/.env.example) to `apps/api/.env` and [the web example](./apps/web/.env.example) to `apps/web/.env.local`. Set `WEB_ORIGIN` to the exact browser origin without a trailing slash. Restart after changes. In production, provide the API environment through the host. With Redis disconnected, the API returns HTTP 503 and the UI offers a retry.
 
@@ -138,10 +138,20 @@ The default test run checks unavailable Redis. To exercise atomic increments, se
 
 ## Vercel and Upstash
 
-1. Create two projects from the monorepo with roots `apps/api` (NestJS) and `apps/web` (Next.js). Include files outside each project root so the workspace lockfile and shared packages resolve. Use the pinned package manager and the web package's build script.
-2. Connect **upstash-idoc-counter** to the API project only. Map the integration settings to `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. Set `WEB_ORIGIN` to the public web origin for that environment. Each environment uses its own key prefix derived from `VERCEL_ENV`, defaulting to development locally.
-3. Set `IDOC_API_URL` on the web project to the API origin without a trailing slash or path. Rebuild after changing it.
-4. On a preview, verify `GET /api/count`, one edit and a repeated download. Confirm the server sees only the operation ID. Inspect the final uncompressed API function against 250 MB and check the five-second function budget. The Redis client has a two-second timeout and no retries. Check that preview protection permits the web rewrite to reach the API.
+Import the repository once in Vercel with the **repository root** as Root Directory. The root [vercel.json](./vercel.json) defines two [Vercel Services](https://vercel.com/docs/services). Leave project-level build and framework overrides unset. Enable Corepack with `ENABLE_EXPERIMENTAL_COREPACK=1` to use the pnpm version pinned in the root package manifest.
+
+- **web** is public at `/*`. The Next.js build runs the web package's `pnpm build`, including the static OCR assets. Storybook and the shared libraries are not services.
+- **api** is private. The browser calls the two same-origin Next.js endpoints above. Their server handlers call the matching NestJS endpoints through the [binding](https://vercel.com/docs/services/bindings) from web to api. Vercel injects `IDOC_INTERNAL_API_URL` at runtime. Do not set it manually. `IDOC_API_URL` is only an optional standalone local override.
+- Connect **upstash-idoc-counter** to the project. The API reads `KV_REST_API_URL` and `KV_REST_API_TOKEN` or a complete `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` pair. The Upstash pair takes precedence. Use a write-capable REST token. Never expose it to the browser or commit a populated environment file.
+- Set `WEB_ORIGIN` to the exact public web origin, including HTTPS and no trailing slash. Set an appropriate origin for each environment. Redeploy after changes. Redis keys are separated by `VERCEL_ENV`.
+
+For a local Services check, use an isolated checkout without production credentials. Run the following from the repository root with the Vercel CLI installed. Stop other servers on port 3000 first.
+
+```sh
+WEB_ORIGIN=http://localhost:3000 vercel dev --local --listen 3000
+```
+
+In another terminal, run `IDOC_TEST_URL=http://localhost:3000 IDOC_TEST_API=http://localhost:3000 pnpm e2e --project=api`. With no Redis credentials the counter returns HTTP 503. With an isolated Redis test endpoint, use the test settings described above. On a preview, verify the count and one edit, confirm repeated downloads do not increment it, and inspect the API function's uncompressed size against 250 MB. The API has a five-second budget and the Redis client has a two-second timeout with no retries.
 
 `POST /api/events` accepts a single random UUIDv4 in `id` or a single allowed failure `code`. An atomic Redis operation deduplicates each success for 24 hours. The aggregate has no expiry. Each error expires independently after 30 days and only the latest 1,000 are retained. Writes require the configured origin and share a limit of 120 per minute per environment. The count reflects client-reported successful edits that reached Redis. The API cannot independently verify an edit, and events lost during outages are not replayed.
 

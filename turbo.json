@@ -3,14 +3,15 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "!.next/cache/**", "dist/**", "public/engine/**"],
-      "env": ["IDOC_API_URL"]
+      "outputs": [".next/**", "!.next/cache/**", "dist/**", "public/engine/**"]
     },
     "dev": {
       "cache": false,
       "persistent": true,
       "passThroughEnv": [
         "IDOC_API_URL",
+        "KV_REST_API_URL",
+        "KV_REST_API_TOKEN",
         "UPSTASH_REDIS_REST_URL",
         "UPSTASH_REDIS_REST_TOKEN",
         "WEB_ORIGIN"

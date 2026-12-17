@@ -29,8 +29,11 @@ return 1`;
 
 export type Event = { id: string } | { code: string };
 export async function metric(event?: Event) {
-  const { UPSTASH_REDIS_REST_URL: url, UPSTASH_REDIS_REST_TOKEN: token } =
-    process.env;
+  const env = process.env;
+  const [url, token] =
+    env.UPSTASH_REDIS_REST_URL || env.UPSTASH_REDIS_REST_TOKEN
+      ? [env.UPSTASH_REDIS_REST_URL, env.UPSTASH_REDIS_REST_TOKEN]
+      : [env.KV_REST_API_URL, env.KV_REST_API_TOKEN];
   if (!url || !token) throw new ServiceUnavailableException();
   const prefix = "idoc:" + (process.env.VERCEL_ENV || "development") + ":";
   const rate = prefix + "writes";
