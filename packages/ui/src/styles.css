@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@source "./components";
+@source "../../../apps/web/app";
+:root {
+  color-scheme: light;
+  --background: #fff;
+  --foreground: #112545;
+  --muted-foreground: #516582;
+  --primary: #205bea;
+  --primary-foreground: #fff;
+  --accent: #e7efff;
+  --surface: #f5f9ff;
+  --border: #dae3f1;
+  --line: #8fb1f9;
+  --faint: #b2cbff;
+  --warning: #885200;
+  --warning-bg: #fff7d8;
+  --error: #a4233b;
+  --error-bg: #fff0f1;
+  --paper: #fff;
+  --ink: #153977;
+  --soft: #cfdef9;
+  --shield: #205bea;
+  --hero: #112545;
+}
+.dark {
+  color-scheme: dark;
+  --background: #0d1728;
+  --foreground: #f1f6ff;
+  --muted-foreground: #b5c6df;
+  --primary: #90b6ff;
+  --primary-foreground: #071733;
+  --accent: #203964;
+  --surface: #12233d;
+  --border: #2c4261;
+  --line: #557fc9;
+  --faint: #3963a9;
+  --warning: #ffdd87;
+  --warning-bg: #44361a;
+  --error: #ffb3bf;
+  --error-bg: #411f2c;
+  --paper: #e8f2ff;
+  --hero: #f1f6ff;
+}
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ring: var(--primary);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+}
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    color: var(--foreground);
+    background: var(--background);
+    font-family: "Manrope Variable", system-ui, sans-serif;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::after,
+    *::before {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}

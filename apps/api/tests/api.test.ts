@@ -1,0 +1,62 @@
+import { beforeAll, afterAll, expect, test, vi } from "vitest";
+import { createApp } from "../src/app";
+import { metric } from "../src/store";
+import { randomUUID } from "node:crypto";
+let app: Awaited<ReturnType<typeof createApp>>;
+beforeAll(async () => {
+  app = await createApp();
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+});
+afterAll(async () => {
+  await app.close();
+});
+const headers = {
+  origin: "http://localhost:3000",
+  "content-type": "application/json",
+};
+test("rejects unexpected inputs without echoing them", async () => {
+  for (const payload of [
+    { id: randomUUID(), name: "secret" },
+    { code: "secret" },
+    { id: 1 },
+    {},
+  ]) {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/events",
+      headers,
+      payload,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).not.toContain("secret");
+  }
+  expect(
+    (
+      await app.inject({
+        method: "POST",
+        url: "/api/events",
+        headers,
+        payload: JSON.stringify({ code: "a".repeat(4000000) }),
+      })
+    ).statusCode,
+  ).toBe(413);
+});
+test("absent Redis never produces a fake count", async () => {
+  vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
+  expect(
+    (await app.inject({ method: "GET", url: "/api/count" })).statusCode,
+  ).toBe(503);
+  vi.unstubAllEnvs();
+});
+test("Redis timeout maps to a generic failure", async () => {
+  vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "test");
+  vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://example.test");
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("private")));
+  try {
+    await expect(metric()).rejects.toMatchObject({ status: 503 });
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});

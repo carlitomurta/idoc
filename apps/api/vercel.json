@@ -1,0 +1,8 @@
+{
+  "framework": "nestjs",
+  "functions": {
+    "src/main.ts": {
+      "maxDuration": 5
+    }
+  }
+}

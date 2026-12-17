@@ -1,0 +1,21 @@
+{
+  "name": "@idoc/rules",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "lint": "oxlint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "re2js": "^2.11.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "~5.9.3",
+    "vitest": "^4",
+    "oxlint": "^1"
+  },
+  "type": "module",
+  "exports": "./src/index.ts"
+}

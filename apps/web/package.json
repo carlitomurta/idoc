@@ -1,0 +1,40 @@
+{
+  "name": "@idoc/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "lint": "oxlint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dev": "node assets.mjs && next dev --webpack",
+    "build": "node assets.mjs && next build --webpack",
+    "start": "next start"
+  },
+  "dependencies": {
+    "react": "^19.2",
+    "react-dom": "^19.2",
+    "next": "^16.2",
+    "@idoc/ui": "workspace:*",
+    "@idoc/rules": "workspace:*",
+    "@fontsource-variable/manrope": "^5",
+    "lucide-react": "^0.577.0",
+    "tesseract.js": "^7",
+    "tesseract.js-core": "^7",
+    "@tesseract.js-data/eng": "^1",
+    "@tesseract.js-data/por": "^1",
+    "pdfjs-dist": "^5.5",
+    "pdf-lib": "^1.17",
+    "cfb": "^1.2.2",
+    "fflate": "^0.8"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "~5.9.3",
+    "vitest": "^4",
+    "oxlint": "^1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@tailwindcss/postcss": "^4",
+    "tailwindcss": "^4"
+  }
+}

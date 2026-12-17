@@ -1,0 +1,9 @@
+{
+  "ignorePatterns": [
+    "**/.next/**",
+    "**/dist/**",
+    "**/public/engine/**",
+    "**/storybook-static/**",
+    "**/next-env.d.ts"
+  ]
+}

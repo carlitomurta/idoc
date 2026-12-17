@@ -1,0 +1,24 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "!.next/cache/**", "dist/**", "public/engine/**"],
+      "env": ["IDOC_API_URL", "NEXT_PUBLIC_SOURCE_PUBLISHED"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "IDOC_API_URL",
+        "NEXT_PUBLIC_SOURCE_PUBLISHED",
+        "UPSTASH_REDIS_REST_URL",
+        "UPSTASH_REDIS_REST_TOKEN",
+        "WEB_ORIGIN"
+      ]
+    },
+    "lint": {},
+    "test": {},
+    "typecheck": {}
+  }
+}

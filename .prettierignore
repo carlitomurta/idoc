@@ -1,0 +1,15 @@
+pnpm-lock.yaml
+.next
+dist
+storybook-static
+public/engine
+**/public/engine
+test-results
+playwright-report
+.turbo
+graphify-out
+*.md
+next-env.d.ts
+**/.next/**
+**/storybook-static/**
+**/dist/**
