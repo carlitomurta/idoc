@@ -65,7 +65,7 @@ function ensureNoLeaks(job: Job, doc: Document) {
       el.textContent &&
       el.textContent
         .split(
-          /\[(?:cpf|cnpj|email|telefone|ip|iban|ssn|prontuario|personalizado|rg|data_de_nascimento|usuario|senha|credencial)\]/g,
+          /\[(?:cpf|cnpj|email|telefone|ip|iban|ssn|prontuario|personalizado|rg|registro_academico|data_de_nascimento|usuario|senha|credencial)\]/g,
         )
         .some((part) => part && job.scan(part).length)
     )

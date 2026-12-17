@@ -53,12 +53,14 @@ All four profiles include email addresses, phone numbers and labeled dates of bi
 
 | Profile | Additional patterns |
 | --- | --- |
-| LGPD | Brazilian CPF, CNPJ and labeled RG identifiers |
+| LGPD | Brazilian CPF and CNPJ, labeled RG and academic registration numbers (RA) |
 | GDPR | International bank account numbers (IBAN) and IP addresses |
 | HIPAA | US Social Security numbers (SSN) and medical record numbers with an identifying label |
 | Credentials | Labeled usernames, passwords, tokens, API keys, client secrets and JWT-like strings |
 
-The [Tesseract.js recognition API](https://github.com/naptha/tesseract.js/blob/v7.0.0/docs/api.md#workerrecognizeimage-options-output-jobid-promise) provides words grouped into lines with bounding boxes. iDoc uses these positions to associate labels with nearby values on the same line or immediately below an aligned label. It excludes recognized Brazilian boleto payment lines from automatic numeric ID and phone matches. An explicit custom rule can still mask a payment code.
+The [Tesseract.js recognition API](https://github.com/naptha/tesseract.js/blob/v7.0.0/docs/api.md#workerrecognizeimage-options-output-jobid-promise) provides words grouped into lines with bounding boxes. iDoc uses these positions to associate labels with nearby values on the same line or immediately below an aligned label. For forms, iDoc uses a temporary OCR image to improve contrast and reduce interference from grid lines. It pairs RG, birth date and academic registration labels with the values below them in the same column. A CNPJ that wraps after a separator counts as one edit, with blur on both lines. The downloaded copy keeps the original layout and colors outside the matched areas.
+
+It excludes recognized Brazilian boleto payment lines from automatic numeric ID and phone matches. An explicit custom rule can still mask a payment code.
 
 These checks are heuristics. OCR errors, distant columns and missing labels can cause misses or false positives. In editable text, labels and values must share a paragraph or cell. Put multi-word passwords in quotes for full matching or use a custom rule to cover the entire value. Treat any exposed secret as compromised and rotate it before distributing an edited copy.
 

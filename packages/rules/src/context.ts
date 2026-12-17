@@ -3,6 +3,9 @@ import type { Field, Match } from "./index";
 const labels = {
   data_de_nascimento:
     /date[ _-]+of[ _-]+birth|birth[ _-]?date|d\.?o\.?b\.?|data[ _-]+(?:de[ _-]+)?nascimento|nascimento|data nasc\.?/i,
+  registro_academico:
+    /registro acad[eêé]mico|r\.?a\.?|academic (?:registration|record)(?: (?:number|id))?|student id/i,
+  telefone: /telefone|tel\.?|celular|fone|phone(?: number)?|mobile(?: phone)?/i,
   rg: /r\.?g\.?|registro geral|carteira de identidade/i,
   usuario: /user[ _-]?name|user|login|(?:nome de )?usu[aá]rio/i,
   senha: /password|passwd|pwd|senha|passphrase/i,
@@ -12,6 +15,19 @@ const labels = {
     /(?:n[uú]mero (?:do )?)?boleto|linha digit[aá]vel|c[oó]digo de barras|bar[ _-]?code/i,
 };
 type Label = keyof typeof labels;
+const numericFields = [
+  "data_de_nascimento",
+  "rg",
+  "registro_academico",
+  "telefone",
+] as const;
+type NumericField = (typeof numericFields)[number];
+export type ColumnLabel = { field: NumericField; start: number };
+
+export function numericLabel(text: string): NumericField | undefined {
+  const match = labelOnly.exec(text.replace(/^[^\p{L}]+/u, ""));
+  return numericFields.find((field) => match?.groups?.[field]);
+}
 const labelNames = Object.keys(labels) as Label[];
 const labelPattern = labelNames
   .map((key) => "(?<" + key + ">" + labels[key].source + ")")
@@ -21,7 +37,7 @@ export function isFieldLabel(text: string) {
   return labelOnly.test(text.trim());
 }
 const fieldLabels = new RegExp(
-  String.raw`(?<![\p{L}\d_])(${labelPattern})(?![\p{L}\d_])["']?(?:[ \t]+n[º°o.])?(?:[ \t]*(?<separator>[:=#-])[ \t]*|[ \t]+)`,
+  String.raw`(?<![\p{L}\d_])(${labelPattern})(?![\p{L}\d_])["']?(?:[ \t]+n[º°o.])?(?:[ \t]*(?<separator>[:=#-])[ \t]*|[ \t]+|(?=\r?\n))`,
   "giu",
 );
 const months = [
@@ -71,14 +87,34 @@ function birthDate(text: string) {
     return value;
 }
 
+function numericValue(field: NumericField, text: string) {
+  if (field === "telefone") return /^\d{11}\b/.exec(text)?.[0];
+  if (field === "data_de_nascimento") return birthDate(text);
+  if (field === "registro_academico")
+    return /^(?:[a-z]{1,4}[-.]?)?\d{5,14}(?:-[\dx])?\b/i.exec(text)?.[0];
+  return /^(?:[a-z]{2}[-. ]?)?\d{1,3}[. ]?\d{3}[. ]?\d{3}(?:[- ]?[\dx])?\b/i.exec(
+    text,
+  )?.[0];
+}
+
 export function* contextual(
   text: string,
   fields: Set<Field>,
+  columns?: ColumnLabel[],
 ): Generator<Match | { field: "boleto"; start: number; end: number }> {
+  for (const { field, start } of columns ?? []) {
+    if (!fields.has(field)) continue;
+    const value = numericValue(field, text.slice(start));
+    if (value) yield { field, start, end: start + value.length, review: false };
+  }
   for (const m of text.matchAll(fieldLabels)) {
     const field = labelNames.find((k) => m.groups?.[k]);
     if (!field || (field !== "boleto" && !fields.has(field))) continue;
-    const start = m.index + m[0].length;
+    let start = m.index + m[0].length;
+    const numeric = numericFields.find((key) => key === field);
+    // In visual documents, only geometry can associate labels across rows.
+    if (!columns && numeric)
+      start += /^\r?\n[ \t]*/.exec(text.slice(start))?.[0].length ?? 0;
     const rest = text.slice(start);
     let value: string | undefined;
     if (field === "boleto") {
@@ -86,12 +122,7 @@ export function* contextual(
       if (digits) yield { field, start, end: start + digits.length };
       continue;
     }
-    if (field === "data_de_nascimento") value = birthDate(rest);
-    else if (field === "rg")
-      value =
-        /^(?:[a-z]{2}[-. ]?)?\d{1,3}[. ]?\d{3}[. ]?\d{3}(?:[- ]?[\dx])?\b/i.exec(
-          rest,
-        )?.[0];
+    if (numeric) value = numericValue(numeric, rest);
     else {
       const quoted = /^(?:"[^"\r\n]+"|'[^'\r\n]+')/.exec(rest)?.[0];
       value = quoted ?? /^\S+/.exec(rest)?.[0];

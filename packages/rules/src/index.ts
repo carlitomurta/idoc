@@ -1,6 +1,6 @@
 import { RE2JS } from "re2js";
-import { contextual, paymentLines } from "./context";
-export { isFieldLabel } from "./context";
+import { contextual, paymentLines, type ColumnLabel } from "./context";
+export { isFieldLabel, numericLabel, type ColumnLabel } from "./context";
 
 export const profiles = ["LGPD", "GDPR", "HIPAA", "Credentials"] as const;
 export type Profile = (typeof profiles)[number];
@@ -10,6 +10,7 @@ export type Field =
   | "cnpj"
   | "data_de_nascimento"
   | "rg"
+  | "registro_academico"
   | "usuario"
   | "senha"
   | "credencial"
@@ -26,7 +27,7 @@ export type Match = {
   field: Field;
   review: boolean;
 };
-export type Scan = (text: string) => Match[];
+export type Scan = (text: string, columns?: ColumnLabel[]) => Match[];
 export class InvalidRule extends Error {
   constructor(readonly row: number) {
     super("invalid-rule");
@@ -52,7 +53,7 @@ const patterns: Partial<Record<Field, RegExp>> = {
   credencial: /\beyJ[\w-]{6,}\.eyJ[\w-]{6,}\.[\w-]{8,}(?![\w-])/g,
   email: /(?<![\p{L}\d._%+-])[\p{L}\d._%+-]+@(?:[\p{L}\d-]+\.)+[\p{L}]{2,}/gu,
   cpf: /\b\d{3}[. ]?\d{3}[. ]?\d{3}[- ]?\d{2}\b/g,
-  cnpj: /\b\d{2}[. ]?\d{3}[. ]?\d{3}[/ ]?\d{4}[- ]?\d{2}\b/g,
+  cnpj: /\b\d{2}(?:\.[ \t]*(?:\r?\n[ \t]*)?| )?\d{3}(?:\.[ \t]*(?:\r?\n[ \t]*)?| )?\d{3}(?:\/[ \t]*(?:\r?\n[ \t]*)?| )?\d{4}(?:-[ \t]*(?:\r?\n[ \t]*)?| )?\d{2}\b/g,
   telefone:
     /(?<![\d.])(?:\+\d{1,3}[ -]?)?(?:\(\d{2,3}\)|\d{2,3})[ .-]?\d{4,5}[- ]?\d{4}\b|(?<!\d)(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b/g,
   iban: /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b/g,
@@ -63,7 +64,7 @@ const patterns: Partial<Record<Field, RegExp>> = {
 };
 const common: Field[] = ["email", "telefone", "data_de_nascimento"];
 const extra: Record<Profile, Field[]> = {
-  LGPD: ["cpf", "cnpj", "rg"],
+  LGPD: ["cpf", "cnpj", "rg", "registro_academico"],
   GDPR: ["iban", "ip"],
   HIPAA: ["ssn", "prontuario"],
   Credentials: ["usuario", "senha", "credencial"],
@@ -88,16 +89,18 @@ export function compile(selected: Profile[], manual: Manual[]): Scan {
       throw new InvalidRule(row);
     }
   });
-  return (text) => {
+  return (text, columns) => {
     const hits: Match[] = [];
     function add(start: number, end: number, field: Field, review = false) {
       if (hits.length >= 100000) throw new Error("resources");
       hits.push({ start, end, field, review });
     }
+    const labeledPhones = new Set<number>();
     const payments = selected.length ? [...paymentLines(text)] : [];
     if (fields.size) {
-      for (const match of contextual(text, fields)) {
+      for (const match of contextual(text, fields, columns)) {
         if (match.field === "boleto") payments.push(match);
+        else if (match.field === "telefone") labeledPhones.add(match.start);
         else add(match.start, match.end, match.field);
       }
       payments.sort((a, b) => a.start - b.start);
@@ -119,11 +122,13 @@ export function compile(selected: Profile[], manual: Manual[]): Scan {
         }
         const value = m[1] ?? m[0],
           end = m.index + m[0].length;
+        const kind =
+          field === "cpf" && labeledPhones.has(m.index) ? "telefone" : field;
         add(
           end - value.length,
           end,
-          field,
-          (field === "cpf" || field === "cnpj") && !validDigits(value),
+          kind,
+          (kind === "cpf" || kind === "cnpj") && !validDigits(value),
         );
       }
     }

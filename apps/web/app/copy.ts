@@ -36,7 +36,8 @@ export const copy = {
     "All profiles include emails, phone numbers and labeled dates of birth.",
     "Todos os perfis incluem e-mails, telefones e datas de nascimento com rótulo.",
   ],
-  LGPD: ["CPF, CNPJ and RG", "CPF, CNPJ e RG"],
+  LGPD: ["CPF, CNPJ, RG and student IDs", "CPF, CNPJ, RG e registro acadêmico"],
+  registro_academico: ["Student ID", "Registro acadêmico"],
   credentialsTitle: ["Credentials", "Credenciais"],
   Credentials: [
     "Usernames, passwords, tokens and keys",

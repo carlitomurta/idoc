@@ -1,3 +1,4 @@
+import { columnLabels } from "./form";
 import { test, expect } from "vitest";
 import { accept, formats, Job, outputName, signature, type Word } from "./job";
 import { compile } from "@idoc/rules";
@@ -73,4 +74,57 @@ test("nearby aligned labels apply only to their own row or column", () => {
     offsets[1].start,
     offsets[7].start,
   ]);
+});
+
+test("OCR table values stay with the correct label even in row-first order", () => {
+  const word = (text: string, x: number, line: number): Word => ({
+    text,
+    line,
+    confidence: 96,
+    bbox: { x0: x, x1: x + text.length * 7, y0: line * 22, y1: line * 22 + 14 },
+  });
+  const words = [
+    word("RG:", 15, 1),
+    word("Órgão", 215, 1),
+    word("Data", 440, 1),
+    word("de", 475, 1),
+    word("Nascimento:", 500, 1),
+    word("Idade:", 690, 1),
+    word("12345678", 18, 2),
+    word("ABC", 220, 2),
+    word("01/02/2000", 442, 2),
+    word("26", 695, 2),
+    word("Registro", 440, 3),
+    word("Acadêmico:", 502, 3),
+    word("Matrícula:", 690, 3),
+    word("87654321", 443, 4),
+    word("10/03/2024", 694, 4),
+    word("RG:", 15, 5),
+    word("Outro:", 220, 5),
+    word("99887766", 220, 6),
+    word("Telefone:", 15, 7),
+    word("CPF:", 220, 7),
+    word("52998224725", 18, 8),
+    word("52998224725", 222, 8),
+  ];
+  // The first word of the label extends just below the start of the value box.
+  words[10].bbox.y1 = words[13].bbox.y0 + 2;
+  const { text, offsets } = layout(words);
+  const columns = columnLabels(offsets, text);
+  const matches = compile(["LGPD"], [])(text, columns);
+  expect(matches.map((h) => [h.field, text.slice(h.start, h.end)])).toEqual([
+    ["rg", "12345678"],
+    ["data_de_nascimento", "01/02/2000"],
+    ["registro_academico", "87654321"],
+    ["telefone", "52998224725"],
+    ["cpf", "52998224725"],
+  ]);
+  expect(compile(["GDPR"], [])(text, columns).map((h) => h.field)).toEqual([
+    "data_de_nascimento",
+    "telefone",
+    "telefone",
+  ]);
+  expect(
+    compile([], [{ kind: "literal", value: "absent" }])(text, columns),
+  ).toEqual([]);
 });

@@ -1,3 +1,4 @@
+import { columnLabels, formImage } from "./form";
 import { isFieldLabel } from "@idoc/rules";
 import { bytesOf, type Job, type Location, type Word } from "./job";
 function encode(canvas: HTMLCanvasElement, type = "image/png") {
@@ -68,15 +69,6 @@ function blur(ctx: CanvasRenderingContext2D, word: Word, yellow: boolean) {
     ctx.fillRect(x, y, width, height);
   }
 }
-function blank(ctx: CanvasRenderingContext2D) {
-  const { width, height } = ctx.canvas;
-  for (let y = 0; y < height; y += 256) {
-    const data = ctx.getImageData(0, y, width, Math.min(256, height - y)).data;
-    for (let j = 0; j < data.length; j += 4)
-      if (data[j] < 255 || data[j + 1] < 255 || data[j + 2] < 255) return false;
-  }
-  return true;
-}
 // Keep words in reading order. A label can refer to the line directly below it
 // only when the two left edges and the vertical gap agree with the font size.
 export function layout(words: Word[]) {
@@ -112,6 +104,38 @@ export function layout(words: Word[]) {
   });
   return { text, offsets };
 }
+async function readForm(job: Job, pixels: ImageData) {
+  const { width, height } = pixels;
+  const scale = Math.max(width, height) <= 1600 ? 2 : 1;
+  const copy = surface(width * scale, height * scale);
+  let input: Blob;
+  try {
+    copy.putImageData(pixels, 0, 0);
+    if (scale > 1)
+      copy.drawImage(
+        copy.canvas,
+        0,
+        0,
+        width,
+        height,
+        0,
+        0,
+        width * scale,
+        height * scale,
+      );
+    input = await encode(copy.canvas);
+  } finally {
+    copy.canvas.width = 0;
+  }
+  const words = await job.recognize(input);
+  for (const { bbox } of words) {
+    bbox.x0 = Math.floor(bbox.x0 / scale);
+    bbox.y0 = Math.floor(bbox.y0 / scale);
+    bbox.x1 = Math.ceil(bbox.x1 / scale);
+    bbox.y1 = Math.ceil(bbox.y1 / scale);
+  }
+  return words;
+}
 async function redact(
   job: Job,
   ctx: CanvasRenderingContext2D,
@@ -119,14 +143,17 @@ async function redact(
   nativeText = "",
 ) {
   const expected = job.scan(nativeText);
-  if (blank(ctx)) {
+  const form = formImage(ctx);
+  if (form === "blank") {
     if (expected.length) throw Error("ocr");
     return false;
   }
-  const words = await job.recognize(await encode(ctx.canvas));
+  const words = form
+    ? await readForm(job, form)
+    : await job.recognize(await encode(ctx.canvas));
   if (!words.length) throw Error("ocr");
   const { text, offsets } = layout(words);
-  const hits = job.scan(text);
+  const hits = job.scan(text, columnLabels(offsets, text));
   // A readable PDF layer can reveal fields that OCR missed.
   for (const field of new Set(expected.map((h) => h.field))) {
     if (

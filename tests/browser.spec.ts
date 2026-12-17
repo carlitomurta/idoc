@@ -599,3 +599,160 @@ test("real OCR separates payment codes from CPF and credentials", async ({
   expect(ink[0]).toBeGreaterThan(500);
   expect(ink.slice(1).every((n) => n < 100)).toBe(true);
 });
+
+test("real OCR masks both halves of a CNPJ and aligned values on a dark form", async ({
+  page,
+}) => {
+  const buffer = Buffer.from(
+    await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 940;
+      canvas.height = 300;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "black";
+      ctx.fillRect(0, 0, 940, 300);
+      ctx.fillStyle = "#aaa";
+      for (const y of [108, 186, 264]) ctx.fillRect(12, y, 914, 1);
+      for (const x of [12, 260, 516, 740, 925]) ctx.fillRect(x, 108, 1, 156);
+      ctx.fillStyle = "white";
+      ctx.font = "22px Arial";
+      ctx.fillText(
+        "Contrato da instituição de ensino, inscrita sob o CNPJ nº 11.222.333/0001-",
+        22,
+        39,
+      );
+      ctx.fillText("81, conforme o regulamento acadêmico.", 22, 68);
+      ctx.font = "18px Arial";
+      for (const [x, y, label, value] of [
+        [24, 134, "RG:", "23456789"],
+        [272, 134, "Órgão Expedidor:", "ABC"],
+        [528, 134, "Data de Nascimento:", "01/02/2000"],
+        [752, 134, "Idade:", "26"],
+        [24, 212, "Curso:", "Engenharia"],
+        [272, 212, "Estado:", "SP"],
+        [528, 212, "Registro Acadêmico:", "87654321"],
+        [752, 212, "Data da Matrícula:", "10/03/2024"],
+      ] as const) {
+        ctx.fillText(label, x, y);
+        ctx.fillText(value, x + 3, y + 29);
+      }
+      return canvas.toDataURL().split(",")[1];
+    }),
+    "base64",
+  );
+  await pick(page).setInputFiles({
+    name: "form.png",
+    mimeType: "image/png",
+    buffer,
+  });
+  await page.getByText("LGPD", { exact: true }).click();
+  await run(page);
+  const result = await download(page);
+  const totals = page.locator(".result dl");
+  for (const label of ["CNPJ", "RG", "Date of birth", "Student ID"])
+    await expect(totals.getByText(label, { exact: true })).toBeVisible();
+  await expect(totals.locator("dd").last()).toHaveText("4");
+  const edits = await changedPixels(page, buffer.toString("base64"), result, [
+    [610, 20, 130, 20],
+    [22, 50, 24, 20],
+    [27, 147, 80, 20],
+    [531, 147, 90, 20],
+    [531, 225, 80, 20],
+    [755, 225, 95, 20],
+    [755, 147, 30, 20],
+    [28, 225, 118, 20],
+  ]);
+  expect(edits.slice(0, 5).every((count) => count > 80)).toBe(true);
+  expect(edits.slice(5)).toEqual([0, 0, 0]);
+});
+
+test("compact form keeps short vertical lines out of birth and registration labels", async ({
+  page,
+}) => {
+  const source = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 679;
+    c.height = 833;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = "white";
+    for (const y of [305, 395, 680]) {
+      ctx.fillRect(20, y, 635, 1);
+      ctx.fillRect(20, y + 29, 635, 1);
+      for (const x of [20, 306, 470, 654]) ctx.fillRect(x, y - 1, 1, 31);
+    }
+    for (const [x, y, label, value] of [
+      [24, 305, "Estado Civil:", "Solteiro"],
+      [309, 305, "Data de Nascimento:", "05/08/1998"],
+      [474, 305, "Idade:", "28"],
+      [24, 395, "Contato:", "Casa"],
+      [309, 395, "CPF:", "52998224725"],
+      [474, 395, "Telefone:", "52998224725"],
+      [24, 680, "Curso:", "Literatura"],
+      [309, 680, "Registro Acadêmico:", "98765432"],
+      [474, 680, "Data da Matrícula:", "03/02/2026"],
+    ] as const) {
+      ctx.font = "11px Arial";
+      ctx.fillText(label, x, y + 11);
+      ctx.font = "9px Arial";
+      ctx.fillText(value, x + 3, y + 24);
+    }
+    return c.toDataURL().split(",")[1];
+  });
+  await pick(page).setInputFiles({
+    name: "compact.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(source, "base64"),
+  });
+  await page.getByText("LGPD", { exact: true }).click();
+  await run(page);
+  const result = await download(page);
+  const totals = page.locator(".result dl");
+  await expect(totals).toContainText("Date of birth");
+  await expect(totals).toContainText("Student ID");
+  await expect(totals).toContainText("CPF");
+  await expect(totals).toContainText("Phone");
+  await expect(totals.locator("dd").last()).toHaveText("4");
+  const differences = await changedPixels(page, source, result, [
+    [312, 321, 50, 10],
+    [312, 696, 50, 10],
+    [312, 411, 60, 10],
+    [477, 411, 60, 10],
+    [477, 321, 50, 10],
+    [477, 696, 50, 10],
+    [309, 307, 105, 8],
+    [309, 682, 105, 8],
+  ]);
+  expect(differences.slice(0, 4).every((count) => count > 80)).toBe(true);
+  expect(differences.slice(4)).toEqual([0, 0, 0, 0]);
+});
+
+async function changedPixels(
+  page: Page,
+  original: string,
+  result: Buffer,
+  boxes: [number, number, number, number][],
+) {
+  return page.evaluate(
+    async ({ original, edited, boxes }) => {
+      async function pixels(b64: string) {
+        const img = await createImageBitmap(
+          new Blob([Uint8Array.from(atob(b64), (s) => s.charCodeAt(0))]),
+        );
+        const c = document.createElement("canvas");
+        c.width = img.width;
+        c.height = img.height;
+        const ctx = c.getContext("2d", { willReadFrequently: true })!;
+        ctx.drawImage(img, 0, 0);
+        return boxes.map((box) => ctx.getImageData(...box).data);
+      }
+      const a = await pixels(original),
+        b = await pixels(edited);
+      return a.map(
+        (data, i) => data.filter((v, k) => k % 4 === 1 && v !== b[i][k]).length,
+      );
+    },
+    { original, edited: result.toString("base64"), boxes },
+  );
+}

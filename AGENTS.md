@@ -74,14 +74,16 @@ A camada comum detecta e-mail, telefone e datas de nascimento com rótulo em ing
 
 | Perfil | Detectores adicionais |
 | --- | --- |
-| LGPD | CPF, CNPJ e RG com rótulo |
+| LGPD | CPF, CNPJ, RG com rótulo e registro acadêmico (RA) com rótulo |
 | GDPR | IBAN e endereço IP |
 | HIPAA | SSN dos EUA e número de prontuário acompanhado de rótulo identificador |
 | Credentials | Usuários, senhas, tokens, chaves de API e segredos com rótulo, além de sequências com formato de JWT |
 
-Use `[data_de_nascimento]`, `[rg]`, `[usuario]`, `[senha]` e `[credencial]` nos formatos editáveis. Preserve os rótulos. Trate esses valores e as coordenadas de OCR como sensíveis. Nunca inclua valores reconhecidos no resumo, em eventos ou em registros.
+Use `[data_de_nascimento]`, `[rg]`, `[registro_academico]`, `[usuario]`, `[senha]` e `[credencial]` nos formatos editáveis. Preserve os rótulos. Trate esses valores e as coordenadas de OCR como sensíveis. Nunca inclua valores reconhecidos no resumo, em eventos ou em registros.
 
-Preserve o agrupamento por linha e as caixas de palavras do Tesseract.js. Em `apps/web/lib/visual.ts`, associe rótulos a valores próximos ou alinhados logo abaixo. Em `packages/rules/src/context.ts`, mantenha as decisões de negócio independentes da escala da imagem. Exclua linhas digitáveis e números de boleto identificados dos detectores automáticos de CPF, CNPJ, SSN e telefone. Preserve a possibilidade de editar o código por regra manual.
+Preserve o agrupamento por linha e as caixas de palavras do Tesseract.js. Em `apps/web/lib/visual.ts`, associe rótulos a valores próximos ou alinhados logo abaixo. Em `packages/rules/src/context.ts`, mantenha as decisões de negócio independentes da escala da imagem. Exclua linhas digitáveis e números de boleto identificados dos detectores automáticos de CPF, CNPJ, SSN e telefone. Preserve a possibilidade de editar o código por regra manual. Com LGPD, classifique 11 dígitos consecutivos como telefone quando o rótulo de telefone estiver associado ao valor na mesma linha ou na mesma coluna logo acima. Sem esse contexto, mantenha a validação de CPF.
+
+Em formulários, use `apps/web/lib/form.ts` para preparar a imagem temporária do OCR e localizar valores na mesma coluna dos rótulos, mesmo quando a leitura agrupa rótulos de outras colunas na mesma linha. Faça o mapeamento das caixas de volta às coordenadas originais antes do blur. Preserve a grade e as cores da imagem final fora das regiões editadas. Um CNPJ com quebra de linha após um separador gera uma ocorrência e deve ter todas as partes desfocadas. Teste com formulário sintético em fundo escuro e confirme que a idade e a data da matrícula permanecem intactas.
 
 Ao alterar o processamento de layout, teste com os mesmos dígitos em um CPF e em um boleto, valores em colunas distintas e rótulos em linhas separadas. Confira pixels e marcadores das cópias. Cubra datas inválidas, vencimentos, RG, senhas entre aspas, credenciais de teste e execuções exclusivamente manuais.
 

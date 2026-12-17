@@ -11,6 +11,30 @@ test("profiles, unicode, invalid checksums and medical labels", () => {
   expect(scan("123.456.789-00")[0]?.review).toBe(true);
   expect(scan("A42")).toEqual([]);
 });
+test("an explicit phone label resolves the CPF overlap without a checksum warning", () => {
+  const scan = compile(["LGPD"], []);
+  const input =
+    "Telefone: 31999990000 CPF: 31999990000 Phone:\n52998224725 CPF: 52998224725";
+  const matches = scan(input);
+  expect(masked(input, matches)).toBe(
+    "Telefone: [telefone] CPF: [cpf] Phone:\n[telefone] CPF: [cpf]",
+  );
+  expect(matches.map(({ review }) => review)).toEqual([
+    false,
+    true,
+    false,
+    false,
+  ]);
+  expect(scan("31999990000")[0]).toMatchObject({ field: "cpf", review: true });
+  expect(scan("Celular: 31999990000")[0]?.field).toBe("telefone");
+  expect(
+    scan("Telefone: 00190.00009 52998224725 12345678901 1 12340000000000"),
+  ).toEqual([]);
+  expect(compile([], [{ kind: "literal", value: "absent" }])(input)).toEqual(
+    [],
+  );
+});
+
 test("manual literals, mixed rules and overlapping ranges", () => {
   const s = "Éx.A ÉXBA ana@test.dev xyz123";
   const scan = compile(
@@ -95,4 +119,43 @@ test("credentials mask values, preserve labels and never cross unrelated lines",
   expect(scan("user@demo.test")).toEqual([
     { field: "email", start: 0, end: 14, review: false },
   ]);
+});
+
+test("a wrapped CNPJ is one match including both check digits", () => {
+  const scan = compile(["LGPD"], []);
+  for (const split of [
+    "11.222.333/0001-\n81",
+    "11.222.333/0001-\r\n  81",
+    "11.222.333/\n0001-81",
+  ]) {
+    const text = "Empresa CNPJ nº " + split + ", contrato";
+    const hits = scan(text);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({ field: "cnpj", review: false });
+    expect(masked(text, hits)).toBe("Empresa CNPJ nº [cnpj], contrato");
+  }
+  expect(scan("11.222.333/0001-\n\n81")).toEqual([]);
+});
+
+test("LGPD recognizes labeled student records and RG, birth dates are shared", () => {
+  const text =
+    "Registro Acadêmico:\n87654321\nRG:\n23456789\nData de Nascimento:\n01/02/2000\nData da Matrícula:\n08/03/2025";
+  const lgpd = compile(["LGPD"], []);
+  expect(masked(text, lgpd(text))).toBe(
+    "Registro Acadêmico:\n[registro_academico]\nRG:\n[rg]\nData de Nascimento:\n[data_de_nascimento]\nData da Matrícula:\n08/03/2025",
+  );
+  for (const name of [
+    "RA",
+    "R.A.",
+    "Registro Academico",
+    "Registro Académico",
+    "Student ID",
+  ])
+    expect(lgpd(name + ": 87654321")[0]?.field).toBe("registro_academico");
+  for (const profile of profiles.filter((p) => p !== "LGPD"))
+    expect(compile([profile], [])(text).map((h) => h.field)).toEqual([
+      "data_de_nascimento",
+    ]);
+  expect(compile([], [{ kind: "literal", value: "absent" }])(text)).toEqual([]);
+  expect(lgpd("Pedido 87654321 Data da matrícula: 04/03/2023")).toEqual([]);
 });
