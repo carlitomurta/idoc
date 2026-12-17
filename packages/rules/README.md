@@ -6,6 +6,11 @@
 | --- | --- | --- | --- | --- | --- |
 | email | All | Unicode letters, digits and common punctuation around @, dotted domain | ana@example.test | ana@local | No quoted mailbox syntax |
 | telefone | All | Common Brazilian and North American number groups with optional prefix | (31) 99999-0000 | 1234 | Long numeric IDs may resemble phones |
+| data_de_nascimento | All | Labeled calendar date, numeric or with a month in English or Portuguese | DOB 1990-12-31 | Due 1990-12-31 | Four-digit year, no age check |
+| rg | LGPD | Labeled regional ID with optional state prefix and final check character | RG 12.345.678-X | Order 123456789 | Formats vary by issuing state |
+| usuario | Credentials | Username, login or usuário label | Login: demo_user | demo_user | Requires a label |
+| senha | Credentials | Password, passwd, pwd, passphrase or senha label | Senha: "demo phrase" | Password reset | Use quotes for spaces |
+| credencial | Credentials | Key, token, bearer or secret labels and JWT-shaped values | API key: sample-only | sample-only | Does not validate or use credentials |
 | cpf | LGPD | 11 digits and optional separators | 529.982.247-25 | 123.456.789 | Invalid check digits trigger review |
 | cnpj | LGPD | 14 digits and optional separators | 11.222.333/0001-81 | AB.CDE.FGH/0001-81 | Numeric identifiers only, invalid checksums trigger review |
 | iban | GDPR | Two uppercase letters, check digits and an alphanumeric body | GB82WEST12345698765432 | GB82 | No country-specific checksum validation |
@@ -16,4 +21,6 @@
 
 Fixed values are case-insensitive, including literal punctuation. Enter regex directly without enclosing slashes. RE2JS supports groups, classes, alternation and repetitions with linear-time matching for a fixed pattern. Regex is case-sensitive by default. Use `(?i)` for case-insensitive matching. Lookaround, backreferences, empty input and zero-width matches are rejected. A scan stops if more than 100,000 intervals are produced in one unit.
 
-Word runs in the same paragraph are joined before matching. Cells remain independent. OCR joins words with a space. Profile selection is additive. These patterns do not establish legal compliance or guarantee anonymization.
+Word runs in the same paragraph are joined before matching. Cells remain independent. OCR preserves line breaks and separates distant columns. An aligned value below an isolated label can join it on the same logical line. Inline text in spreadsheets is scanned within each cell. For unquoted credential values, matching stops at whitespace.
+
+Profile selection is additive. Without a profile, only user-provided rules run. Automatic CPF, CNPJ, SSN and phone detectors skip recognized boleto labels and common 44, 47 and 48 digit payment layouts. Custom rules remain independent. These patterns do not establish legal compliance or guarantee anonymization.

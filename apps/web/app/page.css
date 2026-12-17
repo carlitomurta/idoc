@@ -276,7 +276,7 @@ footer {
   border-bottom: 1px solid var(--border);
 }
 .profile b {
-  min-width: 55px;
+  flex: 0 0 82px;
 }
 .profile button {
   width: 19px;

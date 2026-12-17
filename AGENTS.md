@@ -27,7 +27,7 @@ Use um monorepo TypeScript com Turborepo, um gerenciador de pacotes e um único 
 | --- | --- | --- |
 | `apps/web` | Next.js, i18n, navegação, ciclo do arquivo, OCR, adaptadores por formato e exportação | Importa regras e UI. Jamais envia o arquivo ou as regras à API. |
 | `apps/api` | Node.js com NestJS e Fastify, validação HTTP, contador e logs com `@upstash/redis` | Não importa React, OCR, bibliotecas de documentos ou código da web. |
-| `packages/rules` | Perfis LGPD, GDPR e HIPAA, compilação de regras manuais, detecção e união de intervalos | Funções puras, sem DOM, armazenamento, rede ou dependência dos apps. |
+| `packages/rules` | Perfis LGPD, GDPR, HIPAA e Credentials, compilação de regras manuais, detecção e união de intervalos | Funções puras, sem DOM, armazenamento, rede ou dependência dos apps. |
 | `packages/ui` | Componentes compartilháveis do shadcn/ui, tokens, acessibilidade, estados e histórias do Storybook | Recebe dados e callbacks. Não conhece perfis legais, arquivos ou Redis. |
 
 Nenhum pacote importa um app. Exponha apenas entradas públicas de cada pacote. Use React Query somente quando houver um problema concreto de sincronização ou cache que justifique a dependência. Uma leitura de contador e um evento por operação podem usar fetch com AbortSignal.
@@ -70,13 +70,20 @@ Apresente na área de download um resumo local das ocorrências efetivamente edi
 
 ## Catálogo inicial de detecção
 
-Todos os perfis detectam e-mail e telefone. Combine os detectores dos perfis selecionados sem duplicar resultados. A aplicação não identifica automaticamente nomes e endereços em texto livre nesta versão. Para esses casos, oriente o uso de valor fixo ou regex.
+A camada comum detecta e-mail, telefone e datas de nascimento com rótulo em inglês ou português. Ative-a somente se houver ao menos um perfil selecionado. Uma execução apenas com regras manuais usa exclusivamente essas regras. Combine os detectores dos perfis selecionados sem duplicar resultados. A aplicação não identifica automaticamente nomes e endereços em texto livre nesta versão. Para esses casos, oriente o uso de valor fixo ou regex.
 
 | Perfil | Detectores adicionais |
 | --- | --- |
-| LGPD | CPF e CNPJ |
+| LGPD | CPF, CNPJ e RG com rótulo |
 | GDPR | IBAN e endereço IP |
 | HIPAA | SSN dos EUA e número de prontuário acompanhado de rótulo identificador |
+| Credentials | Usuários, senhas, tokens, chaves de API e segredos com rótulo, além de sequências com formato de JWT |
+
+Use `[data_de_nascimento]`, `[rg]`, `[usuario]`, `[senha]` e `[credencial]` nos formatos editáveis. Preserve os rótulos. Trate esses valores e as coordenadas de OCR como sensíveis. Nunca inclua valores reconhecidos no resumo, em eventos ou em registros.
+
+Preserve o agrupamento por linha e as caixas de palavras do Tesseract.js. Em `apps/web/lib/visual.ts`, associe rótulos a valores próximos ou alinhados logo abaixo. Em `packages/rules/src/context.ts`, mantenha as decisões de negócio independentes da escala da imagem. Exclua linhas digitáveis e números de boleto identificados dos detectores automáticos de CPF, CNPJ, SSN e telefone. Preserve a possibilidade de editar o código por regra manual.
+
+Ao alterar o processamento de layout, teste com os mesmos dígitos em um CPF e em um boleto, valores em colunas distintas e rótulos em linhas separadas. Confira pixels e marcadores das cópias. Cubra datas inválidas, vencimentos, RG, senhas entre aspas, credenciais de teste e execuções exclusivamente manuais.
 
 Em DOCX, XLSX e XLS, use marcadores estáveis no formato `[nome_do_campo]`, como `[cpf]`, `[email]` e `[telefone]`. Use `[personalizado]` para a regra manual. Se um detector de perfil selecionado e a regra manual identificarem o mesmo valor, prevalece o marcador do tipo conhecido. A troca de idioma da interface não altera os marcadores.
 

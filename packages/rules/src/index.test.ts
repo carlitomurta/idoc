@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { compile, masked, InvalidRule } from "./index";
+import { compile, masked, InvalidRule, profiles } from "./index";
 test("profiles, unicode, invalid checksums and medical labels", () => {
   const s =
     "Olá 529.982.247-25 11.222.333/0001-81 usuário@demo.test MRN: A42 123-45-6789 10.0.0.5 +55 (31) 99999-0000 GB82WEST12345698765432";
@@ -32,4 +32,67 @@ test("unsafe expressions cannot block processing", () => {
     compile([], [{ kind: "regex", value: "(a+)+b" }])("a".repeat(100000)),
   ).toEqual([]);
   expect(() => compile([], [])).toThrow(InvalidRule);
+});
+
+test("dates of birth belong to all profiles and never activate on manual-only runs", () => {
+  const input =
+    "DOB: 12/31/1990 Date of birth 1990-12-31 Data de nascimento: 31.12.1990 Nascimento: 29 de fevereiro de 2000 Birth date June 3, 2020";
+  for (const p of profiles) {
+    const scan = compile([p], []);
+    expect(scan(input).map((h) => h.field)).toEqual(
+      Array(5).fill("data_de_nascimento"),
+    );
+    expect(
+      scan("Vencimento: 31/12/1990 DOB: 31/02/1999 Invoice 2025-12-31"),
+    ).toEqual([]);
+  }
+  expect(compile([], [{ kind: "literal", value: "demo" }])(input)).toEqual([]);
+  expect(compile([...profiles], [])("DOB 10/12/1989")).toHaveLength(1);
+});
+
+test("RG label disambiguates numbers, and is only enabled by LGPD", () => {
+  const input = "RG: 12.345.678-X Registro Geral MG-12345678 RG nº 123456789";
+  const scan = compile(["LGPD"], []);
+  expect(masked(input, scan(input))).toBe(
+    "RG: [rg] Registro Geral [rg] RG nº [rg]",
+  );
+  expect(scan("Pedido 123456789")).toEqual([]);
+  expect(compile(["GDPR"], [])(input)).toEqual([]);
+});
+
+test("boleto number groups are excluded without hiding labeled CPF or manual values", () => {
+  const line = "00190.00009 52998224725 12345678901 1 12340000000000";
+  const text = "Boleto: 52998224725 CPF: 52998224725";
+  const scan = compile(["LGPD", "HIPAA", "GDPR"], []);
+  expect(scan(line)).toEqual([]);
+  expect(scan("Linha digitável: 529.982.247-25")).toEqual([]);
+  expect(masked(text, scan(text))).toBe("Boleto: 52998224725 CPF: [cpf]");
+  expect(scan("52998224725 52998224725 52998224725 52998224725")).toHaveLength(
+    4,
+  );
+  expect(
+    compile(
+      ["LGPD"],
+      [{ kind: "literal", value: "52998224725" }],
+    )(line).map((h) => h.field),
+  ).toEqual(["personalizado"]);
+});
+
+test("credentials mask values, preserve labels and never cross unrelated lines", () => {
+  const s =
+    'Username: demo.user Password: "blue sky!" Usuário: teste Senha=demo123 API_KEY: demo-key Authorization: Bearer demo.jwt.value';
+  const scan = compile(["Credentials"], []);
+  expect(masked(s, scan(s))).toBe(
+    'Username: [usuario] Password: "[senha]" Usuário: [usuario] Senha=[senha] API_KEY: [credencial] Authorization: Bearer [credencial]',
+  );
+  expect(scan("Password reset\nLogin:\nOther text")).toEqual([]);
+  expect(compile(["LGPD", "HIPAA", "GDPR"], [])(s)).toEqual([]);
+  expect(
+    scan("eyJkZW1vMQ.eyJkZW1vMg.synthetic123").map((h) => h.field),
+  ).toEqual(["credencial"]);
+  const punctuation = "Password: demo<test>42";
+  expect(masked(punctuation, scan(punctuation))).toBe("Password: [senha]");
+  expect(scan("user@demo.test")).toEqual([
+    { field: "email", start: 0, end: 14, review: false },
+  ]);
 });

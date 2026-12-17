@@ -72,6 +72,7 @@ test("layout, themes, languages, about, contacts, keyboard and mobile", async ({
   await fits(page);
   await page.keyboard.press("Escape");
   await pick(page).setInputFiles("tests/fixtures/order.docx");
+  await expect(page.getByText("Credenciais", { exact: true })).toBeVisible();
   await page.getByText("Adicionar regra").click();
   await fits(page);
   await page.getByText("LGPD").click();
@@ -490,4 +491,111 @@ test("yellow blur, minimum confidence, and no sensitive values in review", async
     });
   }, bytes.toString("base64"));
   expect(yellow).toBe(true);
+});
+
+test("profile markers in Word preserve boleto values and omit secrets from traffic", async ({
+  page,
+}) => {
+  const files = unzipSync(await readFile("tests/fixtures/order.docx"));
+  const main = "word/document.xml";
+  const fields = [
+    "Date of birth: 1992-03-31",
+    "RG: 12.345.678-X",
+    "Username: demoUser72",
+    "Senha: demoPass52",
+    "Token: demoToken44",
+    "Boleto: 52998224725",
+  ];
+  files[main] = strToU8(
+    strFromU8(files[main]).replace(
+      "<w:body>",
+      "<w:body>" +
+        fields
+          .map((v) => "<w:p><w:r><w:t>" + v + "</w:t></w:r></w:p>")
+          .join(""),
+    ),
+  );
+  const traffic: string[] = [];
+  page.on("request", (r) => traffic.push(r.url() + " " + r.postData()));
+  await pick(page).setInputFiles({
+    name: "private-fields.docx",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(zipSync(files)),
+  });
+  await page.getByText("Credentials", { exact: true }).click();
+  await page.getByText("LGPD", { exact: true }).click();
+  await fits(page);
+  await run(page);
+  const xml = strFromU8(unzipSync(await download(page))[main]);
+  for (const marker of [
+    "[rg]",
+    "[usuario]",
+    "[senha]",
+    "[credencial]",
+    "[data_de_nascimento]",
+  ])
+    expect(xml).toContain(marker);
+  expect(xml).toContain("Boleto: 52998224725");
+  expect(
+    xml + traffic.join(" ") + (await page.locator(".result").innerText()),
+  ).not.toMatch(/demoUser72|demoPass52|demoToken44|1992-03-31|12\.345\.678-X/);
+  await fits(page);
+});
+
+test("real OCR separates payment codes from CPF and credentials", async ({
+  page,
+}) => {
+  const buffer = Buffer.from(
+    await page.evaluate(() => {
+      const c = document.createElement("canvas");
+      c.width = 1340;
+      c.height = 520;
+      const ctx = c.getContext("2d")!;
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = "black";
+      ctx.font = "bold 56px Arial";
+      [
+        "Boleto: 52998224725",
+        "CPF: 52998224725",
+        "Username: DEMOUSER",
+        "Password: DEMOPASS",
+        "DOB: 1992-03-31",
+      ].forEach((row, i) => ctx.fillText(row, 50, 82 + i * 96));
+      return c.toDataURL().split(",")[1];
+    }),
+    "base64",
+  );
+  await pick(page).setInputFiles({
+    name: "fields.png",
+    mimeType: "image/png",
+    buffer,
+  });
+  await page.getByText("LGPD", { exact: true }).click();
+  await page.getByText("Credentials", { exact: true }).click();
+  await run(page);
+  const result = await download(page);
+  const totals = page.locator(".result dl");
+  for (const label of ["Username", "Password", "Date of birth", "CPF"])
+    await expect(totals.getByText(label, { exact: true })).toBeVisible();
+  await expect(totals).not.toContainText("Phone");
+  await expect(totals.locator("dd").last()).toHaveText("4");
+  const ink = await page.evaluate(async (b64) => {
+    const image = await createImageBitmap(
+      new Blob([Uint8Array.from(atob(b64), (s) => s.charCodeAt(0))]),
+    );
+    const c = document.createElement("canvas");
+    c.width = image.width;
+    c.height = image.height;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(image, 0, 0);
+    return [0, 1, 2, 3, 4].map(
+      (i) =>
+        ctx
+          .getImageData(390, 28 + i * 96, 220, 65)
+          .data.filter((v, n) => n % 4 === 0 && v < 45).length,
+    );
+  }, result.toString("base64"));
+  expect(ink[0]).toBeGreaterThan(500);
+  expect(ink.slice(1).every((n) => n < 100)).toBe(true);
 });

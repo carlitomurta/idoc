@@ -9,7 +9,7 @@ iDoc is a browser-based tool for finding and masking sensitive information in PD
 ## How it works
 
 1. Open **Analyze and edit**. Drop one file or choose it from your device. Files up to **4 MB (4,000,000 bytes)** are accepted. Supported extensions are `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.docx`, `.xls` and `.xlsx`. The total below the drop area shows how many successful edits the service has recorded.
-2. Choose one or more profiles from **LGPD**, **GDPR** and **HIPAA**, add one or more custom rules, or combine both approaches. Each rule can be a case-insensitive fixed value or a regular expression. Add or remove rules before starting. For example, a fixed rule for `DEMO-042` matches that literal text. The pattern `DEMO-[0-9]{3}` also matches `DEMO-107`.
+2. Choose one or more profiles from **LGPD**, **GDPR**, **HIPAA** and **Credentials**, add one or more custom rules, or combine both approaches. Each rule can be a case-insensitive fixed value or a regular expression. Add or remove rules before starting. For example, a fixed rule for `DEMO-042` matches that literal text. The pattern `DEMO-[0-9]{3}` also matches `DEMO-107`.
 3. Select **Analyze file**. The browser processes the entire file in batches, page by page, with English and Portuguese OCR where needed. Keep the dialog open until processing finishes. **Closing the dialog cancels an active analysis**, just like selecting **Cancel analysis**. Leaving the site also stops pending work. A cancelled run produces no download and does not count as an edit. You can choose another file immediately.
 4. Check the local summary of edits by field and any warnings. Use **Download** to save the copy. For example, `contract.pdf` becomes `contract-redacted.pdf` in either interface language. Review the copy before sharing it. Select **×** to clear the result, summary and custom rules and start again.
 
@@ -49,13 +49,18 @@ These 13 edits count as one edited file in the global counter. A review item mig
 
 ## What the profiles detect
 
-All three profiles look for email addresses and phone numbers. Selecting multiple profiles combines their detectors.
+All four profiles include email addresses, phone numbers and labeled dates of birth. Selecting multiple profiles combines their detectors. With only custom rules selected, iDoc applies exactly those rules. A birth date needs a nearby label such as `Date of birth`, `DOB` or `Data de nascimento`. Unrelated dates such as invoice deadlines stay unchanged.
 
 | Profile | Additional patterns |
 | --- | --- |
-| LGPD | Brazilian CPF and CNPJ identifiers |
+| LGPD | Brazilian CPF, CNPJ and labeled RG identifiers |
 | GDPR | International bank account numbers (IBAN) and IP addresses |
 | HIPAA | US Social Security numbers (SSN) and medical record numbers with an identifying label |
+| Credentials | Labeled usernames, passwords, tokens, API keys, client secrets and JWT-like strings |
+
+The [Tesseract.js recognition API](https://github.com/naptha/tesseract.js/blob/v7.0.0/docs/api.md#workerrecognizeimage-options-output-jobid-promise) provides words grouped into lines with bounding boxes. iDoc uses these positions to associate labels with nearby values on the same line or immediately below an aligned label. It excludes recognized Brazilian boleto payment lines from automatic numeric ID and phone matches. An explicit custom rule can still mask a payment code.
+
+These checks are heuristics. OCR errors, distant columns and missing labels can cause misses or false positives. In editable text, labels and values must share a paragraph or cell. Put multi-word passwords in quotes for full matching or use a custom rule to cover the entire value. Treat any exposed secret as compromised and rotate it before distributing an edited copy.
 
 See the [detector reference](./packages/rules/README.md) for examples, boundaries and supported regular expressions. Use a fixed value or regular expression for names and street addresses in free text. The profiles are detection aids and cannot certify legal compliance.
 

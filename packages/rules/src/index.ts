@@ -1,11 +1,18 @@
 import { RE2JS } from "re2js";
+import { contextual, paymentLines } from "./context";
+export { isFieldLabel } from "./context";
 
-export const profiles = ["LGPD", "GDPR", "HIPAA"] as const;
+export const profiles = ["LGPD", "GDPR", "HIPAA", "Credentials"] as const;
 export type Profile = (typeof profiles)[number];
 export type Manual = { kind: "literal" | "regex"; value: string };
 export type Field =
   | "cpf"
   | "cnpj"
+  | "data_de_nascimento"
+  | "rg"
+  | "usuario"
+  | "senha"
+  | "credencial"
   | "telefone"
   | "email"
   | "iban"
@@ -42,6 +49,7 @@ function validDigits(value: string) {
 }
 
 const patterns: Partial<Record<Field, RegExp>> = {
+  credencial: /\beyJ[\w-]{6,}\.eyJ[\w-]{6,}\.[\w-]{8,}(?![\w-])/g,
   email: /(?<![\p{L}\d._%+-])[\p{L}\d._%+-]+@(?:[\p{L}\d-]+\.)+[\p{L}]{2,}/gu,
   cpf: /\b\d{3}[. ]?\d{3}[. ]?\d{3}[- ]?\d{2}\b/g,
   cnpj: /\b\d{2}[. ]?\d{3}[. ]?\d{3}[/ ]?\d{4}[- ]?\d{2}\b/g,
@@ -53,17 +61,18 @@ const patterns: Partial<Record<Field, RegExp>> = {
   prontuario:
     /(?:\bMRN|medical record(?: number)?|prontu[áa]rio)\s*[:#-]?\s*([a-z0-9-]{3,32})\b/gi,
 };
+const common: Field[] = ["email", "telefone", "data_de_nascimento"];
 const extra: Record<Profile, Field[]> = {
-  LGPD: ["cpf", "cnpj"],
+  LGPD: ["cpf", "cnpj", "rg"],
   GDPR: ["iban", "ip"],
   HIPAA: ["ssn", "prontuario"],
+  Credentials: ["usuario", "senha", "credencial"],
 };
 
 export function compile(selected: Profile[], manual: Manual[]): Scan {
-  const fields: Field[] = selected.length
-    ? [...new Set(selected.flatMap((p) => extra[p])), "email", "telefone"]
-    : [];
-  if (!fields.length && !manual.length) throw new InvalidRule(-1);
+  const fields = new Set(selected.flatMap((profile) => extra[profile]));
+  if (selected.length) for (const field of common) fields.add(field);
+  if (!fields.size && !manual.length) throw new InvalidRule(-1);
   const custom = manual.map(({ kind, value }, row) => {
     try {
       if (!value.trim()) throw new InvalidRule(row);
@@ -85,8 +94,29 @@ export function compile(selected: Profile[], manual: Manual[]): Scan {
       if (hits.length >= 100000) throw new Error("resources");
       hits.push({ start, end, field, review });
     }
+    const payments = selected.length ? [...paymentLines(text)] : [];
+    if (fields.size) {
+      for (const match of contextual(text, fields)) {
+        if (match.field === "boleto") payments.push(match);
+        else add(match.start, match.end, match.field);
+      }
+      payments.sort((a, b) => a.start - b.start);
+    }
     for (const field of fields) {
-      for (const m of text.matchAll(patterns[field]!)) {
+      const pattern = patterns[field];
+      if (!pattern) continue;
+      let payment = 0;
+      for (const m of text.matchAll(pattern)) {
+        if (
+          field === "cpf" ||
+          field === "cnpj" ||
+          field === "telefone" ||
+          field === "ssn"
+        ) {
+          while (payments[payment] && payments[payment].end <= m.index)
+            payment++;
+          if (payments[payment]?.start <= m.index) continue;
+        }
         const value = m[1] ?? m[0],
           end = m.index + m[0].length;
         add(

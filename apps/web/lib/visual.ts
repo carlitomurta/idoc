@@ -1,3 +1,4 @@
+import { isFieldLabel } from "@idoc/rules";
 import { bytesOf, type Job, type Location, type Word } from "./job";
 function encode(canvas: HTMLCanvasElement, type = "image/png") {
   return new Promise<Blob>((resolve, reject) =>
@@ -76,6 +77,41 @@ function blank(ctx: CanvasRenderingContext2D) {
   }
   return true;
 }
+// Keep words in reading order. A label can refer to the line directly below it
+// only when the two left edges and the vertical gap agree with the font size.
+export function layout(words: Word[]) {
+  let text = "";
+  let first = words[0];
+  let lineStart = 0;
+  const offsets = words.map((word, i) => {
+    const prev = words[i - 1];
+    if (prev) {
+      const height = Math.max(
+        first.bbox.y1 - first.bbox.y0,
+        word.bbox.y1 - word.bbox.y0,
+        1,
+      );
+      const gap = word.bbox.y0 - first.bbox.y1;
+      const nextLine = word.line !== prev.line || word.bbox.y0 >= prev.bbox.y1;
+      const column = word.bbox.x0 - prev.bbox.x1 > 12 * height;
+      if (nextLine || column) {
+        const stacked =
+          nextLine &&
+          gap >= -height * 0.25 &&
+          gap <= height * 2 &&
+          Math.abs(word.bbox.x0 - first.bbox.x0) <= height * 2 &&
+          isFieldLabel(text.slice(lineStart));
+        text += stacked ? " " : "\n";
+        first = word;
+        lineStart = text.length;
+      } else text += " ";
+    }
+    const start = text.length;
+    text += word.text;
+    return { word, start, end: text.length };
+  });
+  return { text, offsets };
+}
 async function redact(
   job: Job,
   ctx: CanvasRenderingContext2D,
@@ -89,13 +125,7 @@ async function redact(
   }
   const words = await job.recognize(await encode(ctx.canvas));
   if (!words.length) throw Error("ocr");
-  let text = "";
-  const offsets = words.map((word) => {
-    if (text) text += " ";
-    const start = text.length;
-    text += word.text;
-    return { word, start, end: text.length };
-  });
+  const { text, offsets } = layout(words);
   const hits = job.scan(text);
   // A readable PDF layer can reveal fields that OCR missed.
   for (const field of new Set(expected.map((h) => h.field))) {

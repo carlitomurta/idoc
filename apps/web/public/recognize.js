@@ -16,16 +16,19 @@ self.onmessage = async ({ data }) => {
       errorHandler: fail,
     });
     const result = await worker.recognize(data, {}, { blocks: true });
+    let line = 0;
     const words =
       result.data.blocks?.flatMap((b) =>
         b.paragraphs.flatMap((p) =>
-          p.lines.flatMap((l) =>
-            l.words.map(({ text, confidence, bbox }) => ({
+          p.lines.flatMap((l) => {
+            line++;
+            return l.words.map(({ text, confidence, bbox }) => ({
               text,
               confidence,
               bbox,
-            })),
-          ),
+              line,
+            }));
+          }),
         ),
       ) ?? [];
     self.postMessage(words);

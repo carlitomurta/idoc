@@ -1,6 +1,7 @@
 import { test, expect } from "vitest";
 import { accept, formats, Job, outputName, signature, type Word } from "./job";
-import { uncertain } from "./visual";
+import { compile } from "@idoc/rules";
+import { uncertain, layout } from "./visual";
 test("exact size boundary and format allowlist", () => {
   for (const ext of Object.keys(formats))
     expect(accept({ name: "a." + ext.toUpperCase(), size: 4000000 })).toBe(ext);
@@ -46,4 +47,30 @@ test("a cancelled batch cannot report new progress", async () => {
   await expect(job.tick({ stage: "write" })).rejects.toMatchObject({
     name: "AbortError",
   });
+});
+
+test("nearby aligned labels apply only to their own row or column", () => {
+  const word = (text: string, x: number, y: number, line: number): Word => ({
+    line,
+    text,
+    confidence: 99,
+    bbox: { x0: x, x1: x + 90, y0: y, y1: y + 20 },
+  });
+  const scan = compile(["Credentials", "LGPD"], []);
+  const { text, offsets } = layout([
+    word("Username:", 10, 0, 1),
+    word("demo", 14, 32, 2),
+    word("Password:", 10, 65, 3),
+    word("unrelated", 600, 98, 4),
+    word("Boleto:", 10, 130, 5),
+    word("52998224725", 10, 164, 6),
+    word("CPF:", 10, 200, 7),
+    word("52998224725", 130, 200, 7),
+  ]);
+  const hits = scan(text);
+  expect(hits.map((h) => h.field)).toEqual(["usuario", "cpf"]);
+  expect(hits.map((h) => h.start)).toEqual([
+    offsets[1].start,
+    offsets[7].start,
+  ]);
 });

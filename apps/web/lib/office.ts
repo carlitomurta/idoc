@@ -63,12 +63,11 @@ function ensureNoLeaks(job: Job, doc: Document) {
     if (
       el.children.length === 0 &&
       el.textContent &&
-      job.scan(
-        el.textContent.replace(
-          /\[(?:cpf|cnpj|email|telefone|ip|iban|ssn|prontuario|personalizado)\]/g,
-          "",
-        ),
-      ).length
+      el.textContent
+        .split(
+          /\[(?:cpf|cnpj|email|telefone|ip|iban|ssn|prontuario|personalizado|rg|data_de_nascimento|usuario|senha|credencial)\]/g,
+        )
+        .some((part) => part && job.scan(part).length)
     )
       throw Error("unsafe");
     for (const a of Array.from(el.attributes)) {

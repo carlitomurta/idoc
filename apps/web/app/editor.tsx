@@ -446,7 +446,9 @@ export function Editor({ t, pt }: { t: T; pt: boolean }) {
                         )
                       }
                     />
-                    <b>{name}</b>
+                    <b>
+                      {name === "Credentials" ? t("credentialsTitle") : name}
+                    </b>
                     <span>{t(name)}</span>
                   </label>
                 ))}
