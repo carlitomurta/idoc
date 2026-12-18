@@ -33,10 +33,12 @@ export default defineConfig({
     ? undefined
     : [
         {
-          command: "pnpm --filter @idoc/api start",
+          command:
+            "node -e \"require('node:http').createServer(require('./apps/api/server.cjs')).listen(3001,'127.0.0.1')\"",
           port: 3001,
           env: {
             WEB_ORIGIN: baseURL,
+            VERCEL: "1",
             VERCEL_ENV: "test",
             IDOC_KV_REST_API_URL: "",
             IDOC_KV_REST_API_TOKEN: "",

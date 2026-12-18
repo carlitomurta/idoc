@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { NestFactory } from "@nestjs/core";
 import {
   FastifyAdapter,
@@ -13,11 +14,24 @@ export function createApp() {
   );
 }
 
-async function bootstrap() {
+async function initServer() {
   const app = await createApp();
-  await app.listen(
-    Number(process.env.PORT ?? 3001),
-    process.env.VERCEL ? "0.0.0.0" : "127.0.0.1",
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+  return app.getHttpServer();
+}
+
+let server: ReturnType<typeof initServer> | undefined;
+export default async function handler(
+  req: IncomingMessage,
+  res: ServerResponse,
+) {
+  server ??= initServer();
+  (await server).emit("request", req, res);
+}
+
+if (!process.env.VERCEL && process.env.NODE_ENV !== "test") {
+  void createApp().then((app) =>
+    app.listen(Number(process.env.PORT ?? 3001), "127.0.0.1"),
   );
 }
-if (process.env.NODE_ENV !== "test") void bootstrap();
