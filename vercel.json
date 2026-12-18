@@ -4,9 +4,10 @@
     "api": {
       "root": "apps/api",
       "framework": "nestjs",
-      "entrypoint": "src/main.ts",
+      "entrypoint": "server.cjs",
+      "buildCommand": "pnpm build",
       "functions": {
-        "src/main.ts": {
+        "server.cjs": {
           "maxDuration": 5
         }
       }

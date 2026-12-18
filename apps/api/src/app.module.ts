@@ -42,7 +42,8 @@ class Metrics {
     const allowed =
       process.env.WEB_ORIGIN ??
       (process.env.VERCEL ? undefined : "http://localhost:3000");
-    if (!allowed || origin !== allowed) throw new ForbiddenException();
+    if (!allowed || origin !== allowed.trim().replace(/\/$/, ""))
+      throw new ForbiddenException();
     if (type?.split(";")[0].trim() !== "application/json")
       throw new UnsupportedMediaTypeException();
     if (body && typeof body === "object" && Object.keys(body).length === 1) {

@@ -30,10 +30,13 @@ return 1`;
 export type Event = { id: string } | { code: string };
 export async function metric(event?: Event) {
   const env = process.env;
+  // Keep each token paired with its own REST endpoint.
   const [url, token] =
-    env.UPSTASH_REDIS_REST_URL || env.UPSTASH_REDIS_REST_TOKEN
-      ? [env.UPSTASH_REDIS_REST_URL, env.UPSTASH_REDIS_REST_TOKEN]
-      : [env.KV_REST_API_URL, env.KV_REST_API_TOKEN];
+    [
+      [env.IDOC_KV_REST_API_URL, env.IDOC_KV_REST_API_TOKEN],
+      [env.UPSTASH_REDIS_REST_URL, env.UPSTASH_REDIS_REST_TOKEN],
+      [env.KV_REST_API_URL, env.KV_REST_API_TOKEN],
+    ].find(([url, token]) => url || token) ?? [];
   if (!url || !token) throw new ServiceUnavailableException();
   const prefix = "idoc:" + (process.env.VERCEL_ENV || "development") + ":";
   const rate = prefix + "writes";
